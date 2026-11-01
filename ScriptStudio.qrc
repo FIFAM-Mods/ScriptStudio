@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/ScriptStudio">
+        <file>Resources/ucp.png</file>
+        <file>Resources/selectall.png</file>
+        <file>Resources/calculator.png</file>
+        <file>Resources/calendar.png</file>
+        <file>Resources/compile.png</file>
+        <file>Resources/flag.png</file>
+        <file>Resources/open.png</file>
+        <file>Resources/redo.png</file>
+        <file>Resources/save.png</file>
+        <file>Resources/undo.png</file>
+        <file>icon1.ico</file>
+        <file>ss_logo.png</file>
+        <file>ss_icon.png</file>
+    </qresource>
+</RCC>
