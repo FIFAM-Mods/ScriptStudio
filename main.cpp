@@ -21,6 +21,10 @@ int main(int argc, char *argv[])
     uiSettings.checkBonuses = settings.value("MAIN/CHECK_BONUSES", false).toBool();
     uiSettings.filePath = settings.value("MAIN/FILE_PATH").toString();
     uiSettings.compilePath = settings.value("MAIN/COMPILE_PATH").toString();
+    uiSettings.fontFamily = settings.value("MAIN/FONT_FAMILY", uiSettings.fontFamily).toString();
+    uiSettings.fontSize = settings.value("MAIN/FONT_SIZE", uiSettings.fontSize).toInt();
+    uiSettings.showLineNumbers = settings.value("MAIN/SHOW_LINE_NUMBERS", uiSettings.showLineNumbers).toBool();
+    uiSettings.recentFiles = settings.value("MAIN/RECENT_FILES").toStringList();
     if (uiSettings.darkTheme)
         a.setStyle(new DarkStyle);
     QPixmap pixmap(":/ScriptStudio/ss_logo.png");

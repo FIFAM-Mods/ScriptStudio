@@ -22,6 +22,7 @@ struct CompDesc {
     String refName;
     String dirRefName;
     UInt teams;
+    UInt level;
 };
 
 struct CompilerOptions {
@@ -33,6 +34,8 @@ struct CompilerOptions {
 };
 
 using UidResolver = UInt(UInt);
+
+FifamVersion GetFifamVersion(UInt gameId);
 
 class ScriptEngine {
 public:

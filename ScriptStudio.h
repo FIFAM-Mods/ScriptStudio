@@ -22,6 +22,10 @@ public:
     QAbstractItemModel *getCompleterModel();
     void ReadCompsData(QString const &dataPath);
     void ThemeChanged(bool dark);
+    void OpenFile(QString const &filename);
+    void AddRecentFile(QString const &filename);
+    void RemoveRecentFile(QString const &filename);
+    void UpdatePathLabel();
     FlagCalculatorDialog *flagCalculator = nullptr;
 
 private:
@@ -32,6 +36,7 @@ private:
     QString currentFilePath;
     QComboBox *gameComboBox;
     QComboBox *instructionsComboBox;
+    QMenu *recentFilesMenu;
     QCompleter *completer;
     TextEdit *teInput;
 

@@ -1,5 +1,6 @@
 #pragma once
 #include <QString>
+#include <QStringList>
 
 struct Settings {
     bool darkTheme = false;
@@ -15,4 +16,8 @@ struct Settings {
     bool checkNames = true;
     bool checkMatchdays = true;
     bool checkBonuses = false;
+    QString fontFamily = "Consolas";
+    int fontSize = 10;
+    bool showLineNumbers = true;
+    QStringList recentFiles;
 };

@@ -3,21 +3,21 @@
 #include <QtWidgets>
 #include "FifamReadWrite.h"
 #include "FlagCalculatorDialog.h"
+#include "OptionsDialog.h"
 
-wchar_t const *Version = L"v0.5.5";
+wchar_t const *Version = L"v0.6.0";
 
 ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWindow(parent) {
     uiSettings = settings;
     ui.setupUi(this);
     ui.splitter->setCollapsible(0, false);
+    UpdatePathLabel();
     ui.twCompList->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     ui.twCompList->setHorizontalHeaderLabels(QStringList() << "Type" << "ID (Hex)" << "ID (Script)" << "Reference" << "Direct Reference" << "Name" << "Teams");
     teInput = new TextEdit;
     ui.layoutLeft->addWidget(teInput);
-    QFont font;
-    font.setFamily("Consolas");
-    font.setPointSize(10);
-    teInput->document()->setDefaultFont(font);
+    teInput->setEditorFont(QFont(uiSettings.fontFamily, uiSettings.fontSize));
+    teInput->setLineNumbersVisible(uiSettings.showLineNumbers);
 
     completer = new QCompleter(this);
     completer->setModel(getCompleterModel());
@@ -33,7 +33,7 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
     teInput->installEventFilter(this);
 
     gameComboBox = new QComboBox();
-    gameComboBox->setFixedWidth(80);
+    gameComboBox->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     for (UInt i = 7; i <= 14; i++)
         gameComboBox->addItem(QString("FIFAM %1").arg(i, 2, 10, QChar('0')));
     if (uiSettings.game == "FIFAM 07")
@@ -59,7 +59,7 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
     spacer->setFixedSize(4, 4);
     ui.toolBar->insertWidget(ui.actionUCP, spacer);
     instructionsComboBox = new QComboBox();
-    instructionsComboBox->setFixedWidth(80);
+    instructionsComboBox->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     instructionsComboBox->addItem("Default");
     instructionsComboBox->addItem("Universal");
     if (uiSettings.mode == 0 || uiSettings.mode == 1)
@@ -143,16 +143,12 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
                 gameComboBox->setItemText(i - 7, QString("%1").arg(i, 2, 10, QChar('0')));
             instructionsComboBox->setItemText(0, "Def");
             instructionsComboBox->setItemText(1, "Uni");
-            gameComboBox->setFixedWidth(40);
-            instructionsComboBox->setFixedWidth(40);
         }
         else {
             for (UInt i = 7; i <= 14; i++)
                 gameComboBox->setItemText(i - 7, QString("FIFAM %1").arg(i, 2, 10, QChar('0')));
             instructionsComboBox->setItemText(0, "Default");
             instructionsComboBox->setItemText(1, "Universal");
-            gameComboBox->setFixedWidth(80);
-            instructionsComboBox->setFixedWidth(80);
         }
         uiSettings.toolBarOrientation = ui.toolBar->orientation();
     });
@@ -167,7 +163,7 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
     });
 
     connect(ui.actionAbout, &QAction::triggered, [=] {
-        QMessageBox::about(this, "About ScriptStudio", "ScriptStudio " + QString::fromWCharArray(Version) + "\nmade by Dmitry\nUniversal Converter Project");
+        QMessageBox::about(this, "About ScriptStudio", "ScriptStudio " + QString::fromWCharArray(Version) + "\nmade by Dmitri\nUniversal Converter Project");
     });
 
     connect(ui.actionDocumentation, &QAction::triggered, [=] {
@@ -184,6 +180,15 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
 
     connect(ui.actionSelect_All, &QAction::triggered, [=] {
         teInput->selectAll();
+    });
+
+    connect(ui.actionOptions, &QAction::triggered, [=] {
+        OptionsDialog dialog(uiSettings, this);
+        if (dialog.exec() == QDialog::Accepted) {
+            dialog.applyTo(uiSettings);
+            teInput->setEditorFont(QFont(uiSettings.fontFamily, uiSettings.fontSize));
+            teInput->setLineNumbersVisible(uiSettings.showLineNumbers);
+        }
     });
 
     connect(ui.actionCompileTo, &QAction::triggered, [=] {
@@ -267,7 +272,7 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
         ui.teErrors->clear();
         ui.twCompList->setRowCount(0);
         currentFilePath.clear();
-        ui.lblPath->setText(currentFilePath);
+        UpdatePathLabel();
         unsavedChanges = false;
         String decompiledText;
         Int selectedGame = gameComboBox->currentIndex();
@@ -294,7 +299,8 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
             return;
         else {
             currentFilePath = fileName;
-            ui.lblPath->setText(currentFilePath);
+            UpdatePathLabel();
+            AddRecentFile(currentFilePath);
             QDir dir = QFileInfo(currentFilePath).absoluteDir();
             uiSettings.filePath = dir.absolutePath();
             QString text = ui.teErrors->toPlainText();
@@ -322,7 +328,8 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
                 return;
             else {
                 currentFilePath = fileName;
-                ui.lblPath->setText(currentFilePath);
+                UpdatePathLabel();
+                AddRecentFile(currentFilePath);
                 QDir dir = QFileInfo(currentFilePath).absoluteDir();
                 uiSettings.filePath = dir.absolutePath();
                 QString text = ui.teErrors->toPlainText();
@@ -367,34 +374,38 @@ ScriptStudio::ScriptStudio(Settings const &settings, QWidget *parent) : QMainWin
             tr("UCP Script Files (*.ucpsc);;All Files (*)"));
         if (filename.isEmpty())
             return;
-        openingNewFile = true;
-        teInput->clear();
-        ui.teOutput->clear();
-        ui.teOutputData->clear();
-        ui.teOutputFixture->clear();
-        ui.teErrors->clear();
-        ui.twCompList->setRowCount(0);
-        currentFilePath.clear();
-        ui.lblPath->setText(currentFilePath);
-        unsavedChanges = false;
-        QFile file(filename);
-        if (!file.open(QIODevice::ReadOnly)) {
-            QMessageBox::warning(this, tr("Unable to open file"), file.errorString());
-            openingNewFile = false;
-            return;
+        OpenFile(filename);
+    });
+
+    recentFilesMenu = new QMenu("Open recent", this);
+    ui.menuFile->insertMenu(ui.actionSave, recentFilesMenu);
+    recentFilesMenu->setEnabled(!uiSettings.recentFiles.isEmpty());
+
+    connect(recentFilesMenu, &QMenu::aboutToShow, [=] {
+        recentFilesMenu->clear();
+        int number = 1;
+        for (QString const &path : uiSettings.recentFiles) {
+            QString text = QDir::toNativeSeparators(path);
+            text.replace("&", "&&");
+            QString const label = number == 10 ? QString("1&0 ") : QString("&%1 ").arg(number);
+            connect(recentFilesMenu->addAction(label + text), &QAction::triggered, [=] {
+                if (unsavedChanges) {
+                    if (QMessageBox::question(this, "Confirm open",
+                        "Current script is not saved. Are you sure you want to open another script? You will lose all unsaved changes.", QMessageBox::Yes | QMessageBox::No) ==
+                        QMessageBox::No)
+                    {
+                        return;
+                    }
+                }
+                if (!QFileInfo::exists(path)) {
+                    QMessageBox::warning(this, tr("Unable to open file"), "\"" + QDir::toNativeSeparators(path) + "\" no longer exists.");
+                    RemoveRecentFile(path);
+                    return;
+                }
+                OpenFile(path);
+            });
+            number++;
         }
-        QTextStream in(&file);
-        teInput->setPlainText(in.readAll());
-        file.close();
-        currentFilePath = filename;
-        ui.lblPath->setText(currentFilePath);
-        QDir dir = QFileInfo(currentFilePath).absoluteDir();
-        uiSettings.filePath = dir.absolutePath();
-        if (!uiSettings.compilePath.isEmpty()) {
-            QDir dir = QFileInfo(uiSettings.compilePath).absoluteDir();
-            uiSettings.compilePath = dir.absolutePath();
-        }
-        openingNewFile = false;
     });
 
     connect(ui.actionFlag_Calculator, &QAction::triggered, [=] {
@@ -462,6 +473,10 @@ ScriptStudio::~ScriptStudio() {
     settings.setValue("MAIN/CHECK_BONUSES", uiSettings.checkBonuses);
     settings.setValue("MAIN/FILE_PATH", uiSettings.filePath);
     settings.setValue("MAIN/COMPILE_PATH", uiSettings.compilePath);
+    settings.setValue("MAIN/FONT_FAMILY", uiSettings.fontFamily);
+    settings.setValue("MAIN/FONT_SIZE", uiSettings.fontSize);
+    settings.setValue("MAIN/SHOW_LINE_NUMBERS", uiSettings.showLineNumbers);
+    settings.setValue("MAIN/RECENT_FILES", uiSettings.recentFiles);
     delete flagCalculator;
 }
 
@@ -470,8 +485,8 @@ QAbstractItemModel *ScriptStudio::getCompleterModel() {
         "competition", "comp", "pool", "league", "round", "cup", "group", "super_cup", "league_cup",
         "buildCounter", "reserveAssessmentTeams", "buildUEFA5", "getChamp", "getEuropeanAssessmentTeams", "getUEFA5Tab", "fillAssessmentReserves", "getUEFA5SureTab", "getChampOrRunnerUp", "getUEFA5SureUIC", "getTabXToY", "getTabSureXToYZ", "getTabLevelXToY", "getTabSpare", "getTabLevelStartXToY", "getEuropeanAssessmentCupwinner", "getUEFA5ChampOrFinalist", "getWinner", "getLoser", "getPool", "getNatUEFA5WithHost", "getNatUEFA5WithoutHost", "getNatSouthAmerica", "getNatAmerica", "getNatAfrica", "getNatAsia", "getNatOceania", "getHost", "getInternationalTabLevelXToY", "getInternationalSpare", "getRunnerUp", "getTabLevelIndoor", "getRelegatedTeams", "getInternationalTeams", "getCCFaWinner", "getCCSpare", "getChampCountryTeam", "getRandomNationalTeam", "changeTeamTypes", "getFairnessTeam", "copyLeagueData", "getNationalTeam", "getNationalTeamWithoutHost", "shuffleTeams", "get", "getBottom", "getAll", "getBottomAll", "getFromTo", "getBottomFromTo",
         "index", "relegation", "teams", "flags", "matchdays", "matchdays2", "names", "fixtures", "type", "sorting", "bonus", "bonuses", "subs", "level", "allow_res", "constraints", "league_level", "rel", "rel_indoor", "rel_reserve", "take_points", "rounds", "attendance", "att", "transfers", "trn", "eu_age_limit", "eu_max_signs", "template", "two_legs", "second_leg", "replay", "extra_time", "penalties", "penalty", "silver_goal", "golden_goal", "without_away_goal", "no_flags", "drawing", "format", "transferflags", "loanflags", "otherflags", "use_eoe", "use_end_of_entry",
-        "Europe", "SouthAmerica", "NorthAmerica", "Africa", "Asia", "Oceania", "International", "None", "ChampionsLeague", "UefaCup", "Toyota", "EuroSuperCup", "WorldClubChamp", "UIC", "QualiWC", "QualiEC", "WorldCup", "EuroCup", "U20WorldCup", "ConfedCup", "CopaAmerica",  "ICC", "EuroNLQ", "EuroNL", "YouthChampionsLeague", "Continental1", "Continental2", "NamCup", "NamNL", "NamNLQ", "AsiaCup", "AsiaCupQ", "OfcCup", "AfricaCup", "AfricaCupQ", "U20WCQ", "U17WC", "U17WCQ", "U21EC", "U21ECQ", "U19EC", "U19ECQ", "U17EC", "U17ECQ", "Olympic", "OlympicQ", "ConferenceLeague", "Custom1", "Custom2", "Custom3", "Custom4", "Custom5", "Custom6", "Custom7", "Custom8", "Custom9", "Custom10", "Indoor", "NatUEFA5", "MapNorthSouth", "MapWestEast", "MapLeague", "Nationality", "BestTabPos", "CountryStrength", "UEFA5Shuffle", "Random", "Last16", "ChampionsCupLast16", "NorthSouth", "ChampionsCupGroup", "PrevPointsDiff", "Continent", "DrawWorldCup", "DrawEuroCup", "GoalDiff", "Goals", "DirectMatches", "Quali", "Quali2", "Quali3", "PreRound1", "Round1", "Round2", "Round3", "Round4", "Round5", "Group1", "Group2", "Last16", "Quarterfinal", "Semifinal", "Final", "Final3rdPlace", "FA_Germany", "FA_England", "FA_France", "FA_Spain", "FA_Italy", "LeagueCup_Germany", "LeagueCup_England", "LeagueCup_France", "CC_FA_Germany_32_1", "CC_FA_Germany_32_2", "FA_Scotland", "LeagueCup_Scotland", "LeaguecupDiv2And3", "ConferenceCup", "Supercup1Leg", "Supercup2Leg", "FriendlyMatch", "Tournament4Teams", "RelegationSwitherland", "RelegationEngland3", "FA_Cup_Small", "CC_FA_Germany_128", "CC_FA_Germany_64", "CC_FA_Germany_32_3", "CC_FA_Germany_64_32",
-        "Albania", "Andorra", "Armenia", "Austria", "Azerbaijan", "Belarus", "Belgium", "BosniaHerzegovina", "Bulgaria", "Croatia", "Cyprus", "CzechRepublic", "Denmark", "England", "Estonia", "FaroeIslands", "Finland", "France", "Macedonia", "Georgia", "Germany", "Greece", "Hungary", "Iceland", "Ireland", "Israel", "Italy", "Latvia", "Liechtenstein", "Lithuania", "Luxembourg", "Malta", "Moldova", "Netherlands", "NorthernIreland", "Norway", "Poland", "Portugal", "Romania", "Russia", "SanMarino", "Scotland", "Slovakia", "Slovenia", "Spain", "Sweden", "Switzerland", "Turkey", "Ukraine", "Wales", "Serbia", "Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Paraguay", "Peru", "Uruguay", "Venezuela", "Anguilla", "AntiguaAndBarbuda", "Aruba", "Bahamas", "Barbados", "Belize", "Bermuda", "BritishVirginIs", "Canada", "CaymanIslands", "CostaRica", "Cuba", "Dominica", "DominicanRepublic", "ElSalvador", "Grenada", "Guatemala", "Guyana", "Haiti", "Honduras", "Jamaica", "Mexico", "Montserrat", "NetherlandsAntil", "Nicaragua", "Panama", "PuertoRico", "StKittsNevis", "StLucia", "StVincentGren", "Surinam", "TrinidadTobago", "TurksAndCaicos", "UnitedStates", "USVirginIslands", "Algeria", "Angola", "Benin", "Botswana", "BurkinaFaso", "Burundi", "Cameroon", "CapeVerdeIslands", "CentralAfricanRep", "Chad", "Congo", "CoteDIvoire", "Djibouti", "DRCongo", "Egypt", "EquatorialGuinea", "Eritrea", "Ethiopia", "Gabon", "Gambia", "Ghana", "Guinea", "GuineaBissau", "Kenya", "Lesotho", "Liberia", "Libya", "Madagascar", "Malawi", "Mali", "Mauritania", "Mauritius", "Morocco", "Mozambique", "Namibia", "Niger", "Nigeria", "Rwanda", "SaoTomeEPrincipe", "Senegal", "Seychelles", "SierraLeone", "Somalia", "SouthAfrica", "Sudan", "Swaziland", "Tanzania", "Togo", "Tunisia", "Uganda", "Zambia", "Zimbabwe", "Afghanistan", "Bahrain", "Bangladesh", "Bhutan", "BruneiDarussalam", "Cambodia", "China", "Taiwan", "Guam", "HongKong", "India", "Indonesia", "Iran", "Iraq", "Japan", "Jordan", "Kazakhstan", "KoreaDPR", "KoreaRepublic", "Kuwait", "Kyrgyzstan", "Laos", "Lebanon", "Macao", "Malaysia", "Maldives", "Mongolia", "Myanmar", "Nepal", "Oman", "Pakistan", "PalestinianAuthority", "Philippines", "Qatar", "SaudiArabia", "Singapore", "SriLanka", "Syria", "Tajikistan", "Thailand", "Turkmenistan", "UnitedArabEmirates", "Uzbekistan", "Vietnam", "Yemen", "AmericanSamoa", "Australia", "CookIslands", "Fiji", "NewZealand", "PapuaNewGuinea", "Samoa", "SolomonIslands", "Tahiti", "Tonga", "Vanuatu", "Gibraltar", "Montenegro", "Greenland", "Kosovo", "NorthMacedonia", "Eswatini", "Curacao", "NewCaledonia"
+        "Europe", "SouthAmerica", "NorthAmerica", "Africa", "Asia", "Oceania", "International", "None", "ChampionsLeague", "UefaCup", "Toyota", "EuroSuperCup", "WorldClubChamp", "UIC", "QualiWC", "QualiEC", "WorldCup", "EuroCup", "U20WorldCup", "ConfedCup", "CopaAmerica",  "ICC", "EuroNLQ", "EuroNL", "YouthChampionsLeague", "Continental1", "Continental2", "NamCup", "NamNL", "NamNLQ", "AsiaCup", "AsiaCupQ", "OfcCup", "AfricaCup", "AfricaCupQ", "U20WCQ", "U17WC", "U17WCQ", "U21EC", "U21ECQ", "U19EC", "U19ECQ", "U17EC", "U17ECQ", "Olympic", "OlympicQ", "ConferenceLeague", "Finalissima", "Custom1", "Custom2", "Custom3", "Custom4", "Custom5", "Custom6", "Custom7", "Custom8", "Custom9", "Custom10", "Indoor", "NatUEFA5", "MapNorthSouth", "MapWestEast", "MapLeague", "Nationality", "BestTabPos", "CountryStrength", "UEFA5Shuffle", "Random", "Last16", "ChampionsCupLast16", "NorthSouth", "ChampionsCupGroup", "PrevPointsDiff", "Continent", "DrawWorldCup", "DrawEuroCup", "GoalDiff", "Goals", "DirectMatches", "Quali", "Quali2", "Quali3", "PreRound1", "Round1", "Round2", "Round3", "Round4", "Round5", "Group1", "Group2", "Last16", "Quarterfinal", "Semifinal", "Final", "Final3rdPlace", "FA_Germany", "FA_England", "FA_France", "FA_Spain", "FA_Italy", "LeagueCup_Germany", "LeagueCup_England", "LeagueCup_France", "CC_FA_Germany_32_1", "CC_FA_Germany_32_2", "FA_Scotland", "LeagueCup_Scotland", "LeaguecupDiv2And3", "ConferenceCup", "Supercup1Leg", "Supercup2Leg", "FriendlyMatch", "Tournament4Teams", "RelegationSwitherland", "RelegationEngland3", "FA_Cup_Small", "CC_FA_Germany_128", "CC_FA_Germany_64", "CC_FA_Germany_32_3", "CC_FA_Germany_64_32",
+        "Albania", "Andorra", "Armenia", "Austria", "Azerbaijan", "Belarus", "Belgium", "BosniaHerzegovina", "Bulgaria", "Croatia", "Cyprus", "CzechRepublic", "Denmark", "England", "Estonia", "FaroeIslands", "Finland", "France", "Macedonia", "Georgia", "Germany", "Greece", "Hungary", "Iceland", "Ireland", "Israel", "Italy", "Latvia", "Liechtenstein", "Lithuania", "Luxembourg", "Malta", "Moldova", "Netherlands", "NorthernIreland", "Norway", "Poland", "Portugal", "Romania", "Russia", "SanMarino", "Scotland", "Slovakia", "Slovenia", "Spain", "Sweden", "Switzerland", "Turkey", "Ukraine", "Wales", "Serbia", "Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Paraguay", "Peru", "Uruguay", "Venezuela", "Anguilla", "AntiguaAndBarbuda", "Aruba", "Bahamas", "Barbados", "Belize", "Bermuda", "BritishVirginIs", "Canada", "CaymanIslands", "CostaRica", "Cuba", "Dominica", "DominicanRepublic", "ElSalvador", "Grenada", "Guatemala", "Guyana", "Haiti", "Honduras", "Jamaica", "Mexico", "Montserrat", "NetherlandsAntil", "Nicaragua", "Panama", "PuertoRico", "StKittsNevis", "StLucia", "StVincentGren", "Surinam", "TrinidadTobago", "TurksAndCaicos", "UnitedStates", "USVirginIslands", "Algeria", "Angola", "Benin", "Botswana", "BurkinaFaso", "Burundi", "Cameroon", "CapeVerdeIslands", "CentralAfricanRep", "Chad", "Congo", "CoteDIvoire", "Djibouti", "DRCongo", "Egypt", "EquatorialGuinea", "Eritrea", "Ethiopia", "Gabon", "Gambia", "Ghana", "Guinea", "GuineaBissau", "Kenya", "Lesotho", "Liberia", "Libya", "Madagascar", "Malawi", "Mali", "Mauritania", "Mauritius", "Morocco", "Mozambique", "Namibia", "Niger", "Nigeria", "Rwanda", "SaoTomeEPrincipe", "Senegal", "Seychelles", "SierraLeone", "Somalia", "SouthAfrica", "Sudan", "Swaziland", "Tanzania", "Togo", "Tunisia", "Uganda", "Zambia", "Zimbabwe", "Afghanistan", "Bahrain", "Bangladesh", "Bhutan", "BruneiDarussalam", "Cambodia", "China", "Taiwan", "Guam", "HongKong", "India", "Indonesia", "Iran", "Iraq", "Japan", "Jordan", "Kazakhstan", "KoreaDPR", "KoreaRepublic", "Kuwait", "Kyrgyzstan", "Laos", "Lebanon", "Macao", "Malaysia", "Maldives", "Mongolia", "Myanmar", "Nepal", "Oman", "Pakistan", "PalestinianAuthority", "Philippines", "Qatar", "SaudiArabia", "Singapore", "SriLanka", "Syria", "Tajikistan", "Thailand", "Turkmenistan", "UnitedArabEmirates", "Uzbekistan", "Vietnam", "Yemen", "AmericanSamoa", "Australia", "CookIslands", "Fiji", "NewZealand", "PapuaNewGuinea", "Samoa", "SolomonIslands", "Tahiti", "Tonga", "Vanuatu", "Gibraltar", "Montenegro", "Greenland", "Kosovo", "NorthMacedonia", "Eswatini", "Curacao", "NewCaledonia", "Comoros", "Bonaire", "FrenchGuiana", "Guadeloupe", "Martinique", "SaintMartin", "SintMaarten", "Reunion", "SouthSudan", "Zanzibar", "NorthernMarianaIslands", "TimorLeste", "Kiribati", "Tuvalu", "Micronesia",
         "First", "Reserve", "YouthA", "YouthB",
         "ID_PREQUALI1", "ID_PREQUALI2", "ID_PREQUALI3", "ID_QUALI", "ID_ROUND1", "ID_ROUND2", "ID_ROUND3", "ID_ROUND4", "ID_ROUND5", "ID_LAST_16", "ID_QUARTERFINAL", "ID_SEMIFINAL", "ID_FINAL", "ID_GROUP_A", "ID_GROUP_B", "ID_GROUP_C", "ID_GROUP_D", "ID_GROUP_E", "ID_GROUP_F", "ID_GROUP_G", "ID_GROUP_H", "ID_GROUP_I", "ID_GROUP_J", "ID_GROUP_K", "ID_GROUP_L", "ID_RELEGATION", "ID_GROUP_1", "ID_GROUP_2", "ID_GROUP_3", "ID_GROUP_4", "ID_RESERVE_1", "ID_RESERVE_2", "ID_SOUTHAMERICA", "ID_3RD_PLACE", "ID_PLAY_OFF", "ID_OBERLIGA", "ID_VERBANDSLIGA", "ID_LANDESLIGA", "ID_BEZIRKSLIGA", "ID_KREISLIGAA", "ID_KREISLIGAB", "ID_RESERVE_A", "ID_RESERVE_B", "ID_RESERVE_C", "ID_PLAYOFF", "ID_FINAL_3RD_PLACE",
     };
@@ -578,6 +593,61 @@ void ScriptStudio::ReadCompsData(QString const &dataPath) {
             }
         }
     }
+}
+
+void ScriptStudio::OpenFile(QString const &filename) {
+    openingNewFile = true;
+    teInput->clear();
+    ui.teOutput->clear();
+    ui.teOutputData->clear();
+    ui.teOutputFixture->clear();
+    ui.teErrors->clear();
+    ui.twCompList->setRowCount(0);
+    currentFilePath.clear();
+    UpdatePathLabel();
+    unsavedChanges = false;
+    QFile file(filename);
+    if (!file.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, tr("Unable to open file"), file.errorString());
+        openingNewFile = false;
+        return;
+    }
+    QTextStream in(&file);
+    teInput->setPlainText(in.readAll());
+    file.close();
+    currentFilePath = filename;
+    UpdatePathLabel();
+    AddRecentFile(currentFilePath);
+    QDir dir = QFileInfo(currentFilePath).absoluteDir();
+    uiSettings.filePath = dir.absolutePath();
+    if (!uiSettings.compilePath.isEmpty()) {
+        QDir dir = QFileInfo(uiSettings.compilePath).absoluteDir();
+        uiSettings.compilePath = dir.absolutePath();
+    }
+    openingNewFile = false;
+}
+
+void ScriptStudio::RemoveRecentFile(QString const &filename) {
+    QString const target = QFileInfo(filename).absoluteFilePath();
+    for (int i = uiSettings.recentFiles.size() - 1; i >= 0; i--) {
+        if (QFileInfo(uiSettings.recentFiles[i]).absoluteFilePath().compare(target, Qt::CaseInsensitive) == 0)
+            uiSettings.recentFiles.removeAt(i);
+    }
+    recentFilesMenu->setEnabled(!uiSettings.recentFiles.isEmpty());
+}
+
+void ScriptStudio::AddRecentFile(QString const &filename) {
+    static int const MaxRecentFiles = 10;
+    RemoveRecentFile(filename);
+    uiSettings.recentFiles.prepend(filename);
+    while (uiSettings.recentFiles.size() > MaxRecentFiles)
+        uiSettings.recentFiles.removeLast();
+    recentFilesMenu->setEnabled(true);
+}
+
+void ScriptStudio::UpdatePathLabel() {
+    ui.lblPath->setText(currentFilePath);
+    ui.lblPath->setVisible(!currentFilePath.isEmpty());
 }
 
 void ScriptStudio::ThemeChanged(bool dark) {

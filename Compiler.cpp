@@ -171,7 +171,7 @@ bool EqualWithCase(String const &a, String const &b) {
 }
 
 bool Equal(String const &a, String const &b) {
-    return !wcsicmp(a.c_str(), b.c_str());
+    return !_wcsicmp(a.c_str(), b.c_str());
 }
 
 bool SS_IsHexadecimalLetter(wchar_t c) {
@@ -654,7 +654,7 @@ FifamCompRegion GetCountryRegion(String const &str) {
     if (Equal(str, L"Uruguay")) return FifamCompRegion::Uruguay;
     if (Equal(str, L"Venezuela")) return FifamCompRegion::Venezuela;
     if (Equal(str, L"Anguilla"))return FifamCompRegion::Anguilla;
-    if (Equal(str, L"NewCaledonia"))return FifamCompRegion::Anguilla;
+    if (Equal(str, L"NewCaledonia"))return FifamCompRegion::New_Caledonia;
     if (Equal(str, L"AntiguaAndBarbuda")) return FifamCompRegion::Antigua_and_Barbuda;
     if (Equal(str, L"Aruba")) return FifamCompRegion::Aruba;
     if (Equal(str, L"Bahamas")) return FifamCompRegion::Bahamas;
@@ -707,6 +707,7 @@ FifamCompRegion GetCountryRegion(String const &str) {
     if (Equal(str, L"Egypt")) return FifamCompRegion::Egypt;
     if (Equal(str, L"EquatorialGuinea")) return FifamCompRegion::Equatorial_Guinea;
     if (Equal(str, L"Eritrea")) return FifamCompRegion::Eritrea;
+    if (Equal(str, L"Comoros")) return FifamCompRegion::Comoros;
     if (Equal(str, L"Ethiopia"))return FifamCompRegion::Ethiopia;
     if (Equal(str, L"Gabon")) return FifamCompRegion::Gabon;
     if (Equal(str, L"Gambia"))return FifamCompRegion::Gambia;
@@ -802,12 +803,41 @@ FifamCompRegion GetCountryRegion(String const &str) {
     if (Equal(str, L"Gibraltar")) return FifamCompRegion::Gibraltar;
     if (Equal(str, L"Montenegro"))return FifamCompRegion::Montenegro;
     if (Equal(str, L"Greenland")) return FifamCompRegion::Greenland;
-    if (Equal(str, L"Kosovo")) return FifamCompRegion::Greenland;
+    if (Equal(str, L"Bonaire")) return FifamCompRegion::Bonaire;
+    if (Equal(str, L"FrenchGuiana")) return FifamCompRegion::French_Guiana;
+    if (Equal(str, L"Guadeloupe")) return FifamCompRegion::Guadeloupe;
+    if (Equal(str, L"Martinique")) return FifamCompRegion::Martinique;
+    if (Equal(str, L"SaintMartin")) return FifamCompRegion::Saint_Martin;
+    if (Equal(str, L"SintMaarten")) return FifamCompRegion::Sint_Maarten;
+    if (Equal(str, L"Reunion")) return FifamCompRegion::Reunion;
+    if (Equal(str, L"SouthSudan")) return FifamCompRegion::South_Sudan;
+    if (Equal(str, L"Zanzibar")) return FifamCompRegion::Zanzibar;
+    if (Equal(str, L"NorthernMarianaIslands")) return FifamCompRegion::Northern_Mariana_Islands;
+    if (Equal(str, L"TimorLeste")) return FifamCompRegion::Timor_Leste;
+    if (Equal(str, L"Kiribati")) return FifamCompRegion::Kiribati;
+    if (Equal(str, L"Tuvalu")) return FifamCompRegion::Tuvalu;
+    if (Equal(str, L"Micronesia")) return FifamCompRegion::Micronesia;
+    if (Equal(str, L"Kosovo")) return FifamCompRegion::Kosovo;
     return FifamCompRegion::None;
 }
 
+// UCP layout (FM13 and later with UCP mode): IDs 62, 113 and 207 belong to New Caledonia, Comoros and Kosovo.
+// The countries they replaced moved to 208, 215 and 224. Greenland (224) has no continent.
+// Default layout: only IDs up to 207 exist, and 62, 113 and 207 keep their original countries.
+static Bool gUcpCountryLayout = true;
+
 bool GetCountryByName(String const &str, FifamCompRegion &region) {
     region = GetCountryRegion(str);
+    if (!gUcpCountryLayout) {
+        if (region == FifamCompRegion::Anguilla)
+            region = FifamCompRegion::New_Caledonia;
+        else if (region == FifamCompRegion::Eritrea)
+            region = FifamCompRegion::Comoros;
+        else if (region == FifamCompRegion::Greenland)
+            region = FifamCompRegion::Kosovo;
+        else if (region.ToInt() > 207)
+            region = FifamCompRegion::None;
+    }
     return region != FifamCompRegion::None;
 }
 
@@ -852,10 +882,24 @@ void GetCountriesList(FifamCompRegion &continent, Vector<FifamNation> &outCountr
             outCountries.push_back(FifamNation::MakeFromInt(i));
     }
     else if (continent == FifamCompRegion::International) {
-        for (UInt i = 1; i <= 207; i++) {
+        for (UInt i = 1; i <= ((gameId >= 13 && ucpMode) ? FifamDatabase::NUM_COUNTRIES : 207); i++) {
             if (gameId > 7 || i != 206)
                 outCountries.push_back(FifamNation::MakeFromInt(i));
         }
+    }
+    if (gameId >= 13 && ucpMode) {
+        auto add = [&outCountries](UInt first, UInt last) {
+            for (UInt id = first; id <= last; ++id)
+                outCountries.push_back(FifamNation::MakeFromInt(id));
+        };
+        if (continent == FifamCompRegion::NorthAmerica)
+            add(208, 214);
+        else if (continent == FifamCompRegion::Africa)
+            add(215, 218);
+        else if (continent == FifamCompRegion::Asia)
+            add(219, 220);
+        else if (continent == FifamCompRegion::Oceania)
+            add(221, 223);
     }
 }
 
@@ -889,6 +933,8 @@ bool GetCompTypeByName(String const &str, FifamCompType &compType) {
         compType = FifamCompType::ConfedCup;
     else if (Equal(str, L"CopaAmerica"))
         compType = FifamCompType::CopaAmerica;
+    else if (Equal(str, L"Finalissima"))
+        compType = FifamCompType::Finalissima;
     else if (Equal(str, L"ICC"))
         compType = FifamCompType::ICC;
     else if (Equal(str, L"EuroNLQ"))
@@ -1006,6 +1052,8 @@ bool GetCompTypeByName_DirectReference(String const &str, FifamCompType &compTyp
         compType = FifamCompType::ConfedCup;
     else if (Equal(str, L"CopaAmerica"))
         compType = FifamCompType::CopaAmerica;
+    else if (Equal(str, L"Finalissima"))
+        compType = FifamCompType::Finalissima;
     else if (Equal(str, L"ICC"))
         compType = FifamCompType::ICC;
     else if (Equal(str, L"EuroNLQ"))
@@ -1204,6 +1252,8 @@ String GetBlockNameForCompetition(FifamCompID const &compId) {
             return L"QUALI_EC";
         if (compId.mType == FifamCompType::CopaAmerica)
             return L"COPA_AMERICA";
+        if (compId.mType == FifamCompType::Finalissima)
+            return L"FINALISSIMA";
         if (compId.mType == FifamCompType::ConfedCup)
             return L"CONFED_CUP";
         if (compId.mType == FifamCompType::U20WorldCup || compId.mType == FifamCompType::U20WCQ)
@@ -1407,6 +1457,7 @@ String GetDirectReferenceFromCompID(FifamCompID const &id, UInt gameId, Bool ucp
     else if (id.mType == FifamCompType::U20WorldCup) typeName = L"U20WorldCup";
     else if (id.mType == FifamCompType::ConfedCup) typeName = L"ConfedCup";
     else if (id.mType == FifamCompType::CopaAmerica) typeName = L"CopaAmerica";
+    else if (id.mType == FifamCompType::Finalissima) typeName = L"Finalissima";
     else if (id.mType == FifamCompType::ICC) typeName = L"ICC";
     else if (id.mType == FifamCompType::EuroNLQ) typeName = L"EuroNLQ";
     else if (id.mType == FifamCompType::EuroNL) typeName = L"EuroNL";
@@ -1452,6 +1503,10 @@ String GetDirectReferenceFromCompID(FifamCompID const &id, UInt gameId, Bool ucp
         else if (id.mRegion == FifamCompRegion::Africa) name += L"Africa";
         else if (id.mRegion == FifamCompRegion::Asia) name += L"Asia";
         else if (id.mRegion == FifamCompRegion::Oceania) name += L"Oceania";
+        else if (id.mRegion.ToInt() >= 208 && id.mRegion.ToInt() <= FifamDatabase::NUM_COUNTRIES) {
+            static WideChar const *const addedNames[] = { L"Anguilla", L"Bonaire", L"FrenchGuiana", L"Guadeloupe", L"Martinique", L"SaintMartin", L"SintMaarten", L"Eritrea", L"Reunion", L"SouthSudan", L"Zanzibar", L"NorthernMarianaIslands", L"TimorLeste", L"Kiribati", L"Tuvalu", L"Micronesia", L"Greenland" };
+            name += addedNames[id.mRegion.ToInt() - 208];
+        }
         else {
             if (id.mRegion == FifamCompRegion::Albania) name += L"Albania";
             else if (id.mRegion == FifamCompRegion::Andorra) name += L"Andorra";
@@ -1514,7 +1569,7 @@ String GetDirectReferenceFromCompID(FifamCompID const &id, UInt gameId, Bool ucp
             else if (id.mRegion == FifamCompRegion::Peru) name += L"Peru";
             else if (id.mRegion == FifamCompRegion::Uruguay) name += L"Uruguay";
             else if (id.mRegion == FifamCompRegion::Venezuela) name += L"Venezuela";
-            else if (id.mRegion == FifamCompRegion::Anguilla) name += (gameId >= 13 && ucpMode) ? L"NewCaledonia" : L"Anguilla";
+            else if (id.mRegion == FifamCompRegion::New_Caledonia) name += (gameId >= 13 && ucpMode) ? L"NewCaledonia" : L"Anguilla";
             else if (id.mRegion == FifamCompRegion::Antigua_and_Barbuda) name += L"AntiguaAndBarbuda";
             else if (id.mRegion == FifamCompRegion::Aruba) name += L"Aruba";
             else if (id.mRegion == FifamCompRegion::Bahamas) name += L"Bahamas";
@@ -1567,7 +1622,7 @@ String GetDirectReferenceFromCompID(FifamCompID const &id, UInt gameId, Bool ucp
                 else if (id.mRegion == FifamCompRegion::DR_Congo) name += L"DRCongo";
                 else if (id.mRegion == FifamCompRegion::Egypt) name += L"Egypt";
                 else if (id.mRegion == FifamCompRegion::Equatorial_Guinea) name += L"EquatorialGuinea";
-                else if (id.mRegion == FifamCompRegion::Eritrea) name += L"Eritrea";
+                else if (id.mRegion == FifamCompRegion::Comoros) name += (gameId >= 13 && ucpMode) ? L"Comoros" : L"Eritrea";
                 else if (id.mRegion == FifamCompRegion::Ethiopia) name += L"Ethiopia";
                 else if (id.mRegion == FifamCompRegion::Gabon) name += L"Gabon";
                 else if (id.mRegion == FifamCompRegion::Gambia) name += L"Gambia";
@@ -1661,7 +1716,7 @@ String GetDirectReferenceFromCompID(FifamCompID const &id, UInt gameId, Bool ucp
                 else if (id.mRegion == FifamCompRegion::Vanuatu) name += L"Vanuatu";
                 else if (id.mRegion == FifamCompRegion::Gibraltar) name += L"Gibraltar";
                 else if (id.mRegion == FifamCompRegion::Montenegro) name += L"Montenegro";
-                else if (id.mRegion == FifamCompRegion::Greenland) name += (gameId >= 13 && ucpMode) ? L"Kosovo" : L"Greenland";
+                else if (id.mRegion == FifamCompRegion::Kosovo) name += (gameId >= 13 && ucpMode) ? L"Kosovo" : L"Greenland";
                 else return L"[Invalid]";
             }
         }
@@ -1719,6 +1774,11 @@ bool ResolveReferenceList(FifamDatabase *db, FifamCompetition *currComp, Map<Str
         return false;
     }
     return true;
+}
+
+// A round played over two legs, or with a date reserved for its replay, uses two matchdays.
+UInt GetNumMatchesInRound(FifamFlags<FifamBeg> const &flags) {
+    return (flags.Check(FifamBeg::_2ndLeg) || flags.Check(FifamBeg::WithReplay)) ? 2 : 1;
 }
 
 bool TokenToBonuses(TokenArray *token, Array<UInt, 4> &outBonuses, String &error, Bool allowTwo = true) {
@@ -1825,6 +1885,7 @@ FifamCompID GetAvailableCompID(FifamDatabase *db, FifamCompRegion const &region,
 
 bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, String &outData, Vector<CompDesc> &outComps, Int gameId, Bool universalMode, Bool ucpMode, String const &compilerVersion, CompilerOptions const &options, Vector<String> &definitions, UidResolver *uidResolver) {
     FifamDatabase db;
+    gUcpCountryLayout = gameId >= 13 && ucpMode;
 
     Vector<TokenBase *> tokens;
     String error;
@@ -1851,13 +1912,13 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
     String errorDesc;
     std::stack<CompContainer> gStack;
     Map<String, CompContainer> gCompRefNames;
-    UInt MaxCountryId = 207;
+    UInt MaxCountryId = (gameId >= 13 && ucpMode) ? FifamDatabase::NUM_COUNTRIES : 207;
     Vector<Pair<String, String>> replacements;
     String blockName;
     Int blockStartIndex = 0;
     Bool writerStopped = false;
 
-    UInt pmNumCountries = 207;
+    UInt pmNumCountries = MaxCountryId;
     UInt pmNumCountriesEurope = 53;
     UInt pmNumCountriesNorthAmerica = 35;
     UInt pmNumCountriesOceania = 10;
@@ -1868,8 +1929,8 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
     }
     else if (gameId >= 13 && ucpMode) {
         pmNumCountriesEurope += 2;
-        pmNumCountriesNorthAmerica -= 1;
-        pmNumCountriesOceania += 1;
+        pmNumCountriesNorthAmerica += 6; // -1 New Caledonia moved to Oceania, +7 added countries
+        pmNumCountriesOceania += 4; // +1 New Caledonia, +3 added countries
     }
 
     Vector<Pair<String, UInt>> predefinedMacros = {
@@ -1879,8 +1940,8 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
         { L"__NUM_COUNTRIES_EUROPE__", pmNumCountriesEurope },
         { L"__NUM_COUNTRIES_SOUTH_AMERICA__", 10 },
         { L"__NUM_COUNTRIES_NORTH_AMERICA__", pmNumCountriesNorthAmerica },
-        { L"__NUM_COUNTRIES_AFRICA__", 52 },
-        { L"__NUM_COUNTRIES_ASIA__", 45 },
+        { L"__NUM_COUNTRIES_AFRICA__", (gameId >= 13 && ucpMode) ? 56u : 52u },
+        { L"__NUM_COUNTRIES_ASIA__", (gameId >= 13 && ucpMode) ? 47u : 45u },
         { L"__NUM_COUNTRIES_OCEANIA__", pmNumCountriesOceania }
     };
 
@@ -4185,7 +4246,7 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
                                     }
                                 }
                                 else {
-                                    Array<UInt, 4> bonuses;
+                                    Array<UInt, 4> bonuses = {};
                                     if (!TokenToBonuses(ary, bonuses, errorDesc, true)) {
                                         errorTitle = L"bonuses array error";
                                         break;
@@ -4202,7 +4263,7 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
                         }
                         UInt numMatchdays = 0;
                         for (auto const &r : comp->AsCup()->mRounds)
-                            numMatchdays += r.mFlags.Check(FifamBeg::_2ndLeg) ? 2 : 1;
+                            numMatchdays += GetNumMatchesInRound(r.mFlags);
                         TokenBase *matchdays = comp->GetProperty<TokenBase *>(L"matchdays", nullptr);
                         if (matchdays) {
                             Vector<UShort> days;
@@ -4220,7 +4281,7 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
                             if (hasArrays) {
                                 Bool failed = false;
                                 for (UInt r = 0; r < comp->AsCup()->mRounds.size(); r++) {
-                                    UInt numMatchesInRound = comp->AsCup()->mRounds[r].mFlags.Check(FifamBeg::_2ndLeg) ? 2 : 1;
+                                    UInt numMatchesInRound = GetNumMatchesInRound(comp->AsCup()->mRounds[r].mFlags);
                                     if (arraySizes[r] != numMatchesInRound) {
                                         errorTitle = L"matchdays error";
                                         errorDesc = L"match dates count is not same as matchdays count (" + Utils::Format(L"%u", numMatchdays) + L")";
@@ -4251,7 +4312,7 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
                             if (hasArrays) {
                                 Bool failed = false;
                                 for (UInt r = 0; r < comp->AsCup()->mRounds.size(); r++) {
-                                    UInt numMatchesInRound = comp->AsCup()->mRounds[r].mFlags.Check(FifamBeg::_2ndLeg) ? 2 : 1;
+                                    UInt numMatchesInRound = GetNumMatchesInRound(comp->AsCup()->mRounds[r].mFlags);
                                     if (arraySizes[r] != numMatchesInRound) {
                                         errorTitle = L"matchdays error";
                                         errorDesc = L"match dates count is not same as matchdays count (" + Utils::Format(L"%u", numMatchdays) + L")";
@@ -4381,7 +4442,7 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
                                     errorTitle = L"'" + t->print() + L"': expected number or an array of numbers";
                                     return false;
                                 }
-                                for (UInt i : out) {
+                                for (Int i : out) {
                                     if (i < min || i > max) {
                                         errorTitle = L"'" + t->print() + Utils::Format(L"': expected number in range from %d to %d", min, max);
                                         return false;
@@ -5970,6 +6031,7 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
                     compDesc.refName = L"@" + refName;
                 compDesc.dirRefName = L"@@" + GetDirectReferenceFromCompID(comp->mID, gameId, ucpMode);
                 compDesc.teams = comp->mNumTeams;
+                compDesc.level = comp->mCompetitionLevel;
                 outComps.push_back(compDesc);
                 numCompsWritten++;
             }
@@ -6001,8 +6063,6 @@ bool ScriptEngine::Compile(String const &in, String &out, String &outFixture, St
 
     return errorTitle.empty();
 }
-
-
 
 bool ScriptEngine::Decompile(const Path &filename, String &out, Int gameId, Bool universalMode) {
     out.clear();
