@@ -157,6 +157,7 @@
     <ClInclude Include="Compiler.h" />
     <ClInclude Include="OptionsDialog.h" />
     <ClInclude Include="Settings.h" />
+    <ClInclude Include="Version.h" />
     <QtMoc Include="FlagCalculatorDialog.h" />
     <QtMoc Include="DarkStyle.h" />
     <ClInclude Include="resource.h" />

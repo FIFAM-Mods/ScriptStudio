@@ -949,6 +949,8 @@ bool GetCompTypeByName(String const &str, FifamCompType &compType) {
         compType = FifamCompType::Continental2;
     else if (Equal(str, L"NamCup"))
         compType = FifamCompType::NamCup;
+    else if (Equal(str, L"NamCupQ"))
+        compType = FifamCompType::NamCupQ;
     else if (Equal(str, L"NamNL"))
         compType = FifamCompType::NamNL;
     else if (Equal(str, L"NamNLQ"))
@@ -1068,6 +1070,8 @@ bool GetCompTypeByName_DirectReference(String const &str, FifamCompType &compTyp
         compType = FifamCompType::Continental2;
     else if (Equal(str, L"NamCup"))
         compType = FifamCompType::NamCup;
+    else if (Equal(str, L"NamCupQ"))
+        compType = FifamCompType::NamCupQ;
     else if (Equal(str, L"NamNL"))
         compType = FifamCompType::NamNL;
     else if (Equal(str, L"NamNLQ"))
@@ -1260,6 +1264,8 @@ String GetBlockNameForCompetition(FifamCompID const &compId) {
             return L"U20_WORLD_CUP";
         if (compId.mType == FifamCompType::NamCup)
             return L"NAM_CUP";
+        if (compId.mType == FifamCompType::NamCupQ)
+            return L"Q_NAM_CUP";
         if (compId.mType == FifamCompType::NamNL)
             return L"NAM_NL";
         if (compId.mType == FifamCompType::NamNLQ)
@@ -1465,6 +1471,7 @@ String GetDirectReferenceFromCompID(FifamCompID const &id, UInt gameId, Bool ucp
     else if (id.mType == FifamCompType::Continental1) typeName = L"Continental1";
     else if (id.mType == FifamCompType::Continental2) typeName = L"Continental2";
     else if (id.mType == FifamCompType::NamCup) typeName = L"NamCup";
+    else if (id.mType == FifamCompType::NamCupQ) typeName = L"NamCupQ";
     else if (id.mType == FifamCompType::NamNL) typeName = L"NamNL";
     else if (id.mType == FifamCompType::NamNLQ) typeName = L"NamNLQ";
     else if (id.mType == FifamCompType::AsiaCup) typeName = L"AsiaCup";
